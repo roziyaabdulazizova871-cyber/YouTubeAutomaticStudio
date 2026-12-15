@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>15-Kanal YouTube Avto Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #0b1120; color: #f1f5f9; margin: 0; padding: 16px; }
+    .wrap { max-width: 1100px; margin: auto; }
+    .topbar { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 18px; margin-bottom: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .topbar h1 { margin: 0; font-size: 1.3rem; color: #fbbf24; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .ch-card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .ch-header { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+    .ch-header img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid #fbbf24; }
+    .ch-num { background: #fbbf24; color: #0f172a; font-weight: 800; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; }
+    label { font-size: 0.82rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px; }
+    select, textarea, input[type="file"] { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 8px; font-size: 0.88rem; }
+    textarea { min-height: 78px; resize: vertical; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.85rem; }
+    .btn-save { background: #16a34a; width: 100%; }
+    .btn-test { background: #334155; flex: 1; }
+    .row { display: flex; gap: 8px; }
+    .logs { background: #020617; border: 1px solid #1e293b; border-radius: 12px; padding: 12px; font-family: monospace; font-size: 0.82rem; max-height: 200px; overflow-y: auto; margin-top: 18px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>YouTube 15-Kanal Multi-Niche Avto Studio</h1>
+        <div style="font-size:0.85rem; color:#94a3b8; margin-top:4px;">
+          Har bir kanal o'z yo'nalishida kuniga <b>2 ta Shorts (10:00, 18:00)</b> va <b>1 ta Long (14:00)</b> yuklaydi.
+        </div>
+      </div>
+      <div>
+        <span id="counter" style="margin-right:10px; font-weight:700; color:#38bdf8;">0 / 15 kanal</span>
+        <a href="/auth/connect" class="btn">+ Yangi Kanal Ulash</a>
+      </div>
+    </div>
+
+    <div class="grid" id="channelsGrid"></div>
+
+    <div class="logs" id="logsBox">Loglar yuklanmoqda...</div>
+  </div>
+
+  <script>
+    let stateData = null;
+
+    async function fetchState() {
+      const res = await fetch('/api/state');
+      stateData = await res.json();
+      document.getElementById('counter').innerText = `${stateData.channels.length} / ${stateData.max_channels} kanal`;
+      renderChannels();
+      document.getElementById('logsBox').innerHTML = stateData.logs.map(l => `<div>${l}</div>`).join('');
+    }
+
+    function renderChannels() {
+      const grid = document.getElementById('channelsGrid');
+      if (!stateData.channels.length) {
+        grid.innerHTML = `<div class="ch-card"><p>Hali kanal ulanmagan. Yuqoridagi <b>"+ Yangi Kanal Ulash"</b> tugmasi orqali 15 tagacha kanalingizni ketma-ket ulang.</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = stateData.channels.map((ch, i) => {
+        const options = Object.entries(stateData.niches)
+          .map(([k, label]) => `<option value="${k}" ${ch.niche === k ? 'selected' : ''}>${label}</option>`)
+          .join('');
+
+        return `
+          <div class="ch-card">
+            <div class="ch-header">
+              <img src="${ch.thumb || ''}" alt="logo" />
+              <div style="flex:1;">
+                <span class="ch-num">#${i + 1} KANAL</span>
+                <div style="font-weight:700; font-size:1rem; margin-top:3px;">${ch.title}</div>
+                <div style="font-size:0.78rem; color:#38bdf8;">Shu kanal musiqalari: ${ch.music_count} ta MP3</div>
+              </div>
+            </div>
+
+            <div>
+              <label>1. Kanal yo'nalishi (Har bir kanalga har xil tanlang):</label>
+              <select id="niche_${ch.id}">${options}</select>
+            </div>
+
+            <div>
+              <label>2. Shu kanal uchun mavzular rejasi (har qatorga 1 ta mavzu):</label>
+              <textarea id="topics_${ch.id}" placeholder="Masalan:\n6 sotixli zamonaviy uy loyihasi\nKichik hovliga basseyn qurish siri">${ch.custom_topics || ''}</textarea>
+            </div>
+
+            <div>
+              <label>3. Shu kanal uchun YT Audio Library MP3 yuklash:</label>
+              <div class="row">
+                <input type="file" id="mp3_${ch.id}" accept=".mp3" multiple />
+                <button class="btn" onclick="uploadChMusic('${ch.id}')">Yuklash</button>
+              </div>
+            </div>
+
+            <button class="btn btn-save" onclick="saveChannel('${ch.id}')">Sozlamalarni Saqlash</button>
+
+            <div class="row">
+              <button class="btn btn-test" onclick="testRun('${ch.id}', 'short')">Sinov: Shorts</button>
+              <button class="btn btn-test" onclick="testRun('${ch.id}', 'long')">Sinov: Long</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveChannel(chId) {
+      const fd = new FormData();
+      fd.append('niche', document.getElementById(`niche_${chId}`).value);
+      fd.append('custom_topics', document.getElementById(`topics_${chId}`).value);
+      fd.append('active', 'true');
+      await fetch(`/api/channel/${chId}/save`, { method: 'POST', body: fd });
+      alert('Kanal sozlamalari saqlandi!');
+      fetchState();
+    }
+
+    async function uploadChMusic(chId) {
+      const inp = document.getElementById(`mp3_${chId}`);
+      if (!inp.files.length) return alert('MP3 fayl tanlang');
+      const fd = new FormData();
+      for (const f of inp.files) fd.append('files', f);
+      await fetch(`/api/channel/${chId}/music`, { method: 'POST', body: fd });
+      fetchState();
+    }
+
+    async function testRun(chId, type) {
+      alert('Shu kanal uchun video yasash va YouTube ga yuklash boshlandi...');
+      const fd = new FormData();
+      fd.append('video_type', type);
+      await fetch(`/api/channel/${chId}/run`, { method: 'POST', body: fd });
+      fetchState();
+    }
+
+    fetchState();
+  </script>
+</body>
+</html>
