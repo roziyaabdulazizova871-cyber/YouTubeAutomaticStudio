@@ -1,0 +1,10 @@
+fastapi
+uvicorn 
+apscheduler 
+moviepy==1.0.3 
+Pillow 
+requests 
+google-auth 
+google-auth-oauthlib 
+google-api-python-client 
+python-multipart
